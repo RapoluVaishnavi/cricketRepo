@@ -2,6 +2,8 @@ import 'package:cricket/model/teams.dart';
 import 'package:cricket/services/http_service.dart';
 import 'package:flutter/material.dart';
 
+import 'model/match_update.dart';
+
 void main() {
   runApp(const MyApp());
 }
@@ -13,253 +15,301 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      debugShowCheckedModeBanner: false,
+      title: 'Live Cricket',
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const MyLiveCricket(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+class MyLiveCricket extends StatefulWidget {
+  const MyLiveCricket({super.key, });
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<MyLiveCricket> createState() => _MyHomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _MyHomePageState extends State<MyLiveCricket> {
+  TeamsDTO? selectedTeam1;
+  TeamsDTO? selectedTeam2;
 
-  String? password_value, dateValue;
-      TeamsDTO? selectedOption;
-  DateTime? startDate, endDate;
-  List<String> dvalue = ['Hii', 'Helloo', 'Nice', 'Meet', 'You'];
   HttpService _httpService = HttpService();
-  List<TeamsDTO> drivers = [];
+  List<TeamsDTO> teamDetails = [];
 
-    @override
+  bool isMatchStarted = false;
+  bool matchCompleted = false;
+
+  List<MatchUpdate> commentary = [];
+
+  @override
   void initState() {
-    // TODO: implement initState
     super.initState();
-    _getPassengerDetails();
+    _getMatchTeamsDetails();
   }
 
-    // method to fetch the passenger details
-    Future<void> _getPassengerDetails() async {
-      // setState(() {
-      //   _message = null;
-      //   _isSubmitButtonEnabled = false;
-      // });
-      // try {
-        drivers = await _httpService.getTeamsDetails();
+  Future<void> _getMatchTeamsDetails() async {
+    teamDetails = await _httpService.getTeamsDetails();
+    setState(() {});
+  }
 
+  // Continuous polling for next ball
+  Future<void> _startMatchUpdates(int? team1Id, int? team2Id) async {
+    while (!matchCompleted) {
+      final update = await _httpService.fetchNextBall(team1Id ?? 0, team2Id ?? 0);
 
+      if (update != null) {
+        setState(() {
+          commentary.insert(0, update); // latest on top
+        });
 
-      //   // if (response.statusCode == 200) {
-      //     // var passengerJson = jsonDecode(response.body);
-      //     // setState(() {
-      //     //   _isSubmitButtonEnabled = true;
-      //     //   _passenger = Passenger.fromJson(passengerJson);
-      //     //   _message = null;
-      //     //   _passengerImage = _passenger != null && _passenger!.image != null
-      //     //       ? base64Decode(_passenger!.image!.replaceAll(RegExp(r'[\n\r"]'), '').trim())
-      //     //       : null;
-      //     // });
-      //   } else {
-      //     // setState(() {
-      //     //   _isSubmitButtonEnabled = true;
-      //     //   _passenger = null;
-      //     //   _message = WidgetManager.passengerNotRegisteredMessage ??'';
-      //     //   _passengerImage = null;
-      //     // });
-      //   }
-      // } catch (e) {
-      //   // setState(() {
-      //   //   _isSubmitButtonEnabled = true;
-      //   //   _passenger = null;
-      //   //   _passengerImage = null;
-      //   //   _message = WidgetManager.passengerNotRegisteredMessage ?? '';
-      //   // });
-      // }
+        if (update.playersMessage.contains("Match Completed")) {
+          setState(() {
+            selectedTeam1 =null;
+            selectedTeam2 =null;
+
+            matchCompleted = true;
+            isMatchStarted = false;
+            commentary.clear();
+          });
+          break;
+        }
+      }
+
+      await Future.delayed(const Duration(seconds: 2));
     }
+  }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
+      backgroundColor: Colors.grey[100],
       appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+        backgroundColor: Colors.green[700],
+        elevation: 0,
+        centerTitle: true,
+        title: const Text(
+          "Live Cricket",
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22,color: Colors.white),
+        ),
       ),
-      body: Container(
-        color: Colors.red,
-          child: Column(
-            // Column is also a layout widget. It takes a list of children and
-            // arranges them vertically. By default, it sizes itself to fit its
-            // children horizontally, and tries to be as tall as its parent.
-            //
-            // Column has various properties to control how it sizes itself and
-            // how it positions its children. Here we use mainAxisAlignment to
-            // center the children vertically; the main axis here is the vertical
-            // axis because Columns are vertical (the cross axis would be
-            // horizontal).
-            //
-            // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-            // action in the IDE, or press "p" in the console), to see the
-            // wireframe for each widget.
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: <Widget>[
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            _buildDropdownCard(
+              title: "Select Group 1 Team",
+              value: selectedTeam1,
+              onChanged: (val) => setState(() => selectedTeam1 = val),
+            ),
+            const SizedBox(height: 16),
+            _buildDropdownCard(
+              title: "Select Group 2 Team",
+              value: selectedTeam2,
+              onChanged: (val) => setState(() => selectedTeam2 = val),
+            ),
+            const SizedBox(height: 24),
 
-              SizedBox(height: 30,),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  // Change background color dynamically
+                  backgroundColor: (selectedTeam1 != null &&
+                      selectedTeam2 != null &&
+                      !isMatchStarted)
+                      ? null // default gradient will be used via Ink
+                      : Colors.grey, // disabled color
+                ),
+                onPressed: (selectedTeam1 != null &&
+                    selectedTeam2 != null &&
+                    !isMatchStarted) //  disable after match starts
+                    ? () async {
+                  await _httpService.startMatchApi(
+                      selectedTeam1!.id, selectedTeam2!.id);
 
-              DropdownButtonFormField(
-                  decoration: InputDecoration(
-                    // hint: Text('j',style: TextStyle(color: Colors.white),),
-                    hintText: 'select a value',
-                    hintStyle: TextStyle(color: Colors.yellow),
-                    // labelText: 'Country',
-                    labelStyle: TextStyle(color: Colors.deepOrange),
-                    label: Text('Select Country', ),
-                    focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: Colors.white)
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: Colors.white)
-                    ),
-                    errorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: Colors.red)
-                    ),
-                    focusedErrorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: Colors.red)
+                  setState(() {
+
+                    isMatchStarted = true;
+                    commentary.clear();
+                    matchCompleted = false;
+                  });
+
+                  _startMatchUpdates(selectedTeam1!.id, selectedTeam2!.id);
+                }
+                    : null,
+                child: Ink(
+                  decoration: (selectedTeam1 != null &&
+                      selectedTeam2 != null && (selectedTeam1 != selectedTeam2) &&
+                      !isMatchStarted)
+                      ? BoxDecoration(
+                    gradient: const LinearGradient(
+                        colors: [Colors.green, Colors.teal]),
+                    borderRadius: BorderRadius.circular(12),
+                  )
+                      : BoxDecoration(
+                    color: Colors.grey,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Center(
+                    child: Text(
+                      "Start Match",
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white),
                     ),
                   ),
-                  validator: (value) {
-                    if(value == null ){
-                      return 'Select Country';
-                    }
-                    return null;
-                  },
-                  value: selectedOption,
-                  style: TextStyle(color: Colors.yellow),
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  selectedItemBuilder: (BuildContext context) {
-                    return drivers.map((TeamsDTO val) {
-                      return DropdownMenuItem<TeamsDTO>(
-                        child: Text(val.teamCountry ?? '', style: TextStyle(color: Colors.white),),
-                        value: val,
-                      ); }).toList();
-                  },
-                  items: drivers.map((TeamsDTO val) {
-                    return DropdownMenuItem(
-                      child: Text(val.teamCountry ?? '', style: TextStyle(color: Colors.black),),
-                      value: val,
-                    );
-                  }).toList(),
-                  onChanged: ( value){
-                    setState(() {
-                      selectedOption = value;
-                    });
-                  }),
+                ),
+              ),
+            ),
 
-              SizedBox(height: 30,),
-              
-              DropdownButtonFormField(
-                  decoration: InputDecoration(
-                    // hint: Text('j',style: TextStyle(color: Colors.white),),
-                    hintText: 'select a value',
-                    hintStyle: TextStyle(color: Colors.yellow),
-                    // labelText: 'Country',
-                    labelStyle: TextStyle(color: Colors.deepOrange),
-                    label: Text('Select Country', ),
-                    focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: Colors.white)
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: Colors.white)
-                    ),
-                    errorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: Colors.red)
-                    ),
-                    focusedErrorBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: Colors.red)
-                    ),
+            const SizedBox(height: 24),
+
+            // Commentary Section
+            if (isMatchStarted)
+              _buildCommentaryList()
+            else
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.light_mode_rounded,color: Colors.amber,),
+                  SizedBox(width: 5,),
+                  const Text(
+                    "Select teams and start the match",
+                    style: TextStyle(color: Colors.grey, fontSize: 16),
                   ),
-                  validator: (value) {
-                    if(value == null ){
-                      return 'Select Country';
-                    }
-                    return null;
-                  },
-                  value: selectedOption,
-                  style: TextStyle(color: Colors.yellow),
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  selectedItemBuilder: (BuildContext context) {
-                    return drivers.map((TeamsDTO val) {
-                      return DropdownMenuItem<TeamsDTO>(
-                        child: Text(val.teamCountry ?? '', style: TextStyle(color: Colors.white),),
-                        value: val,
-                      ); }).toList();
-                  },
-                  items: drivers.map((TeamsDTO val) {
-                    return DropdownMenuItem(
-                      child: Text(val.teamCountry ?? '', style: TextStyle(color: Colors.black),),
-                      value: val,
-                    );
-                  }).toList(),
-                  onChanged: ( value){
-                    setState(() {
-                      selectedOption = value;
-                    });
-                  }),
-            ],
-          ),
-        ), // This trailing comma makes auto-formatting nicer for build methods.
+                ],
+              ),
+          ],
+        ),
+      ),
     );
   }
+
+  Widget _buildDropdownCard({
+    required String title,
+    required TeamsDTO? value,
+    required Function(TeamsDTO?) onChanged,
+  }) {
+    return Card(
+      elevation: 4,
+      shadowColor: Colors.green.withOpacity(0.3),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: DropdownButtonFormField<TeamsDTO>(
+          decoration: InputDecoration(labelText: title, border: InputBorder.none),
+          value: value,
+          items: teamDetails.map((team) {
+            return DropdownMenuItem(
+              value: team,
+              child: Text(
+                team.teamCountry ?? "",
+                style: const TextStyle(fontSize: 16),
+              ),
+            );
+          }).toList(),
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+  Widget _buildCommentaryList() {
+    return SizedBox(
+      height: 600,
+      child: ListView.builder(
+        itemCount: commentary.length,
+        itemBuilder: (context, index) {
+          final update = commentary[index];
+          return _buildCommentaryCard(update);
+        },
+      ),
+    );
+  }
+  Widget _buildCommentaryCard(MatchUpdate update) {
+    Color bgColor = update.inning == 1 ? Colors.grey.shade200 : Colors.grey.shade400;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 4,
+            offset: Offset(1, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Inning Header
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+            decoration: BoxDecoration(
+              color: update.inning == 1 ? Colors.green[300] : Colors.blue[300],
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              "Innings ${update.inning}",
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // Score Details
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _scoreDetail("Team 1", update.team1Score, update.team1TotalBalls,
+                  update.team1NoOf4s, update.team1NoOf6s),
+              _scoreDetail("Team 2", update.team2Score, update.team2TotalBalls,
+                  update.team2NoOf4s, update.team2NoOf6s),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Commentary Text
+          Text(
+            update.playersMessage,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+          ),
+        ],
+      ),
+    );
+  }
+
+// Helper for score details
+  Widget _scoreDetail(String teamName, int score, int balls, int fours, int sixes) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "$teamName: $score",
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        Row(
+          children: [
+            Text("4s: $fours  ", style: const TextStyle(fontSize: 12)),
+            Text("6s: $sixes", style: const TextStyle(fontSize: 12)),
+          ],
+        ),
+      ],
+    );
+  }
+
 }

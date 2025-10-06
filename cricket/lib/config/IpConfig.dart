@@ -7,8 +7,10 @@
 
 
 class IpConfig {
-  static String apiIp = "192.168.1.104";
-  static String apiHost = "8081";
-  static String apiAddress = "http://" +apiIp+":"+apiHost;
+  static String apiIp = "192.168.29.25";
+  static String apiPort = "8081";
+  // static String apiAddress = "http://$apiIp:$apiPort";
+  static String apiAddress = "http://" + apiIp + ":" + apiPort;
+
 }
 
